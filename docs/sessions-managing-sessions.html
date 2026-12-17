@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sessions Managing Sessions</title>
+<style>
+/* Layout: one wide column of stacked sections that scales with the screen (4K wall to phone); the lane board's tag colours are the only accents. */
+:root {
+  --bg: #F7F6F3;
+  --surface: #FFFFFF;
+  --fg: #1F1E1B;
+  --muted: #6B6862;
+  --line: #E2DED6;
+  --track: #EAE6DD;
+  --work: #D97757;
+  --check: #B3352B; --check-bar: #D6513F;
+  --gate: #8F5C0E;  --gate-bar: #D99A2B;
+  --cloud: #2F62B0; --cloud-bar: #4C82D6;
+  --wait: #3A746E;  --wait-bar: #5A9C95;
+  --done: #44733A;  --done-bar: #6FA35F;
+  --display: "Segoe UI", system-ui, sans-serif;
+  --body: "Segoe UI", system-ui, sans-serif;
+  --mono: ui-monospace, Consolas, monospace;
+  --scale: 1;
+}
+/* Light only, by choice: the page stays light whatever the viewer's theme. */
+:root, :root[data-theme="dark"] { color-scheme: light; }
+
+/* Type grows with the screen: ~33px on a laptop, ~45px at 2560, ~58px on a 4K wall. "Present" multiplies it. */
+html { font-size: calc(clamp(16px, 1.03vw + 18.7px, 62px) * var(--scale)); }
+html.present { --scale: 1.25; }
+body { margin: 0; padding: 0; background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 1rem; line-height: 1.55; }
+img { max-width: 100%; }
+[hidden]:not([hidden=until-found i]) { display: none !important; }
+
+.page {
+  max-width: min(92vw, 80rem);
+  margin: 0 auto;
+  padding-block: 3rem 5rem;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; gap: 4.5rem;
+}
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; margin: 0; letter-spacing: -0.01em; }
+h1 { font-size: 3.4rem; line-height: 1.02; font-weight: 700; }
+h2 { font-size: 2.1rem; line-height: 1.1; font-weight: 700; }
+h3 { font-size: 1.3rem; font-weight: 500; }
+p { margin: 0; max-width: 62ch; }
+.lede { font-size: 1.35rem; color: var(--muted); max-width: 46ch; }
+.eyebrow { font-family: var(--mono); font-size: 0.8rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+section { display: grid; gap: 1.6rem; min-width: 0; }
+section > header { display: grid; gap: 0.5rem; }
+ul.points { margin: 0; padding-left: 1.2em; display: grid; gap: 0.5rem; max-width: 64ch; }
+code, .mono { font-family: var(--mono); font-size: 0.88em; }
+strong { font-weight: 600; }
+
+/* Hero: the thesis plus a still of the lane board */
+.hero { display: grid; gap: 2.2rem; }
+.quote { font-family: var(--display); font-weight: 500; font-size: 1.6rem; line-height: 1.3; max-width: 40ch; border-left: 0.3rem solid var(--work); padding-left: 1.2rem; }
+
+.board { background: var(--surface); border: 1px solid var(--line); border-radius: 0.8rem; padding: 1rem 1.2rem; display: grid; gap: 0.2rem; overflow-x: auto; }
+.lane { display: grid; grid-template-columns: 4.8rem minmax(12rem, 1fr) 11rem 7rem; align-items: center; gap: 1rem; padding: 0.45rem 0; border-bottom: 1px solid var(--line); min-width: 34rem; font-size: 0.95rem; }
+.lane:last-child { border-bottom: 0; }
+.lane .name { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lane .name small { display: block; color: var(--muted); font-weight: 400; font-size: 0.8rem; }
+.lane .pr { font-family: var(--mono); font-size: 0.8rem; color: var(--muted); text-align: right; }
+.track { display: grid; grid-template-columns: repeat(13, 1fr); gap: 0.15rem; }
+.track i { height: 0.5rem; border-radius: 0.15rem; background: var(--track); }
+.track i.d { background: var(--c); opacity: 0.75; }
+.track i.c { background: var(--c); }
+
+.tag { display: inline-block; font-family: var(--mono); font-weight: 600; font-size: 0.78rem; letter-spacing: 0.04em; padding: 0.12rem 0.5rem; border-radius: 0.3rem; border: 1px solid currentColor; white-space: nowrap; }
+.t-check { color: var(--check); --c: var(--check-bar); }
+.t-gate  { color: var(--gate);  --c: var(--gate-bar); }
+.t-cloud { color: var(--cloud); --c: var(--cloud-bar); }
+.t-wait  { color: var(--wait);  --c: var(--wait-bar); }
+.t-done  { color: var(--done);  --c: var(--done-bar); }
+.t-work  { color: var(--muted); --c: var(--work); border-style: dashed; }
+
+/* Tables */
+.table-wrap { overflow-x: auto; min-width: 0; }
+table { border-collapse: collapse; width: 100%; font-size: 0.95rem; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 0.6rem 0.9rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-family: var(--mono); font-size: 0.75rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+td.num, th.num { text-align: right; }
+tr.hl td { font-weight: 600; }
+td.who-me { font-weight: 600; }
+
+/* Bar charts, drawn to scale */
+.charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr)); gap: 2rem; }
+.chart { display: grid; gap: 0.6rem; min-width: 0; }
+.chart h3 { font-size: 1.05rem; }
+.bars { display: grid; grid-template-columns: repeat(4, 1fr); align-items: end; gap: 0.8rem; height: 10rem; border-bottom: 1px solid var(--line); }
+.bar { background: var(--bc); border-radius: 0.25rem 0.25rem 0 0; position: relative; min-height: 2px; }
+.bar span { position: absolute; top: -1.5rem; left: 0; right: 0; text-align: center; font-family: var(--mono); font-size: 0.85rem; font-weight: 600; color: var(--fg); }
+.bar.last { background: var(--bc-strong); }
+.axis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.8rem; font-family: var(--mono); font-size: 0.75rem; color: var(--muted); text-align: center; }
+.c-items { --bc: color-mix(in srgb, var(--done-bar) 45%, transparent); --bc-strong: var(--done-bar); }
+.c-gos { --bc: color-mix(in srgb, var(--gate-bar) 45%, transparent); --bc-strong: var(--gate-bar); }
+
+.note { color: var(--muted); font-size: 0.9rem; max-width: 70ch; }
+
+/* Layers diagram */
+.layers { display: grid; gap: 0; justify-items: center; }
+.box { background: var(--surface); border: 1px solid var(--line); border-radius: 0.7rem; padding: 0.9rem 1.3rem; text-align: center; width: min(100%, 30rem); display: grid; gap: 0.2rem; }
+.box b { font-family: var(--display); font-size: 1.3rem; font-weight: 700; }
+.box span { color: var(--muted); font-size: 0.9rem; }
+.stem { width: 2px; height: 2.6rem; background: var(--line); position: relative; }
+.stem .msg { position: absolute; left: 0.9rem; top: 50%; transform: translateY(-50%); white-space: nowrap; font-family: var(--mono); font-size: 0.8rem; color: var(--cloud); }
+.fan { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; width: min(100%, 46rem); border-top: 2px solid var(--line); padding-top: 1.2rem; position: relative; }
+.fan .box { width: auto; border-top: 0.25rem solid var(--work); }
+
+/* Rules */
+.rules { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 1.4rem; counter-reset: rule; }
+.rule { display: grid; gap: 0.5rem; align-content: start; padding-top: 1rem; border-top: 2px solid var(--fg); min-width: 0; }
+.rule h3::before { counter-increment: rule; content: counter(rule) ". "; color: var(--work); }
+.rule p { color: var(--muted); }
+
+.callout { font-family: var(--display); font-size: 1.4rem; font-weight: 500; }
+.title-sample { font-family: var(--mono); font-size: 0.95rem; background: var(--surface); border: 1px solid var(--line); border-radius: 0.5rem; padding: 0.7rem 1rem; overflow-x: auto; white-space: nowrap; }
+
+.flow { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; font-family: var(--mono); font-size: 1rem; }
+.flow span.step { background: var(--surface); border: 1px solid var(--line); border-radius: 0.4rem; padding: 0.35rem 0.7rem; }
+.flow span.arr { color: var(--muted); }
+
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); gap: 2rem; }
+.lesson { display: grid; gap: 0.4rem; padding: 1.1rem 1.3rem; background: var(--surface); border: 1px solid var(--line); border-radius: 0.7rem; }
+.big { font-family: var(--display); font-size: 2.6rem; font-weight: 700; line-height: 1; }
+
+.steps { margin: 0; padding: 0; list-style: none; display: grid; gap: 1.2rem; counter-reset: s; }
+.steps li { display: grid; grid-template-columns: 3rem 1fr; gap: 1rem; align-items: baseline; }
+.steps li::before { counter-increment: s; content: counter(s); font-family: var(--display); font-size: 2.4rem; font-weight: 700; color: var(--work); line-height: 1; }
+.steps b { font-family: var(--display); font-size: 1.3rem; font-weight: 500; display: block; }
+.question { font-family: var(--display); font-size: 1.35rem; font-weight: 500; border-left: 0.3rem solid var(--cloud-bar); padding-left: 1.1rem; max-width: 50ch; }
+
+/* Present toggle */
+.present-btn {
+  position: fixed;
+  right: calc(16px + env(safe-area-inset-right, 0px));
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  font: 600 14px var(--mono); padding: 8px 14px; border-radius: 8px;
+  background: var(--surface); color: var(--fg); border: 1px solid var(--line); cursor: pointer;
+}
+.present-btn:focus-visible { outline: 2px solid var(--cloud-bar); outline-offset: 2px; }
+.present-btn[aria-pressed="true"] { background: var(--fg); color: var(--bg); }
+
+@media (max-width: 640px) {
+  h1 { font-size: 2.4rem; } h2 { font-size: 1.7rem; }
+  .fan { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+</style>
+</head>
+<body>
+
+<main class="page">
+
+  <section class="hero" aria-labelledby="t">
+    <span class="eyebrow">How I run a day with parallel Claude Code sessions</span>
+    <h1 id="t">Sessions managing sessions</h1>
+    <p class="quote">The board is only a display. What changed is that I use sessions to manage sessions: one assigns the work, each item gets its own session, everything reports back, and only I approve.</p>
+    <div class="board" role="img" aria-label="A still of the lane board: one row per lane with tag, item, phase track and PR numbers">
+      <div class="lane t-gate"><span class="tag t-gate">GATE</span><span class="name">1201 feature A<small>need: approve ADO pack</small></span><span class="track"><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="c"></i></span><span class="pr">PR 101/102</span></div>
+      <div class="lane t-wait"><span class="tag t-wait">WAIT</span><span class="name">1202 feature B<small>need: review on PR 103</small></span><span class="track"><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="c"></i><i></i></span><span class="pr">PR 103/104</span></div>
+      <div class="lane t-work"><span class="tag t-work">working</span><span class="name">1203 feature C<small>packing the evidence</small></span><span class="track"><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="c"></i></span><span class="pr">PR 105/106</span></div>
+      <div class="lane t-done"><span class="tag t-done">DONE</span><span class="name">1204 feature D<small>merged and closed out</small></span><span class="track"><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i></span><span class="pr">PR 107/108</span></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="s1">
+    <header><span class="eyebrow">The problem</span><h2 id="s1">Many items in flight, one person</h2></header>
+    <ul class="points">
+      <li>Each item has several PRs (one per supported version) and a check on the cloud environment.</li>
+      <li><strong>One session:</strong> context gets lost, and work blocks while I wait on reviews.</li>
+      <li><strong>Many sessions with no structure:</strong> nobody knows who holds what, and approvals get mixed up.</li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="s3">
+    <header><span class="eyebrow">The setup</span><h2 id="s3">Three layers</h2></header>
+    <div class="layers" role="img" aria-label="Orchestrator above Board Leader, which runs three lanes, one item each">
+      <div class="box"><b>Orchestrator</b><span>plans the day, opens and closes it, writes a handoff per item</span></div>
+      <div class="stem"><span class="msg">⇅ messages</span></div>
+      <div class="box"><b>Board Leader</b><span>starts lanes, settles conflicts over shared resources</span></div>
+      <div class="stem"><span class="msg">⇅ messages</span></div>
+      <div class="fan">
+        <div class="box"><b>Lane</b><span>item A</span></div>
+        <div class="box"><b>Lane</b><span>item B</span></div>
+        <div class="box"><b>Lane</b><span>item C</span></div>
+      </div>
+    </div>
+    <p><strong>The layers message each other, session to session, by title.</strong> Handoffs and answers go down; status reports, questions and "I'm blocked" come up. A message is information, never a go.</p>
+    <p class="note">Each lane is one item in its own session, with a clean context. With only a few lanes, two layers are enough: the Orchestrator can also run the lanes.</p>
+  </section>
+
+  <section aria-labelledby="s4">
+    <header><span class="eyebrow">What keeps it safe</span><h2 id="s4">Three rules</h2></header>
+    <div class="rules">
+      <div class="rule"><h3>Only my own words are a go</h3><p>A lane's "done", a reviewer's "looks fine" and an OK from the layer above are all information, never approval.</p></div>
+      <div class="rule"><h3>One lane = one parent item</h3><p>It holds the item, its child tasks and its PR per version. A dependent item gets its own lane.</p></div>
+      <div class="rule"><h3>A shared resource has one owner</h3><p>The Board Leader decides who gets the browser, the database, the ports and the RAM.</p></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="s5">
+    <header><span class="eyebrow">The board</span><h2 id="s5">Each tag answers one question: who has to act next?</h2></header>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Tag</th><th>Meaning</th><th>Who acts</th></tr></thead>
+        <tbody>
+          <tr><td><span class="tag t-work">none</span></td><td>the lane is working</td><td>nobody</td></tr>
+          <tr><td><span class="tag t-check">CHECK</span></td><td>needs my decision, or CI/tests are red</td><td class="who-me">me</td></tr>
+          <tr><td><span class="tag t-gate">GATE</span></td><td>stopped at an agreed approval point</td><td class="who-me">me</td></tr>
+          <tr><td><span class="tag t-cloud">CLOUD</span></td><td>merged and deployed; check it on the cloud environment</td><td class="who-me">me, with the lane</td></tr>
+          <tr><td><span class="tag t-wait">WAIT</span></td><td>waiting on others: CI, the reviewer, a deploy, RAM</td><td>others</td></tr>
+          <tr><td><span class="tag t-done">DONE</span></td><td>merged and closed out</td><td>nobody</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="callout">I only open lanes tagged <span class="tag t-check">CHECK</span> <span class="tag t-gate">GATE</span> or <span class="tag t-cloud">CLOUD</span>.</p>
+    <p>No board? Put the same thing in the session title:</p>
+    <div class="title-sample">GATE · 1203 feature C · P12 · PR 105/106</div>
+  </section>
+
+  <section aria-labelledby="s6">
+    <header><span class="eyebrow">The rhythm</span><h2 id="s6">A day</h2></header>
+    <div class="flow" aria-label="Day flow">
+      <span class="step">/office-start</span><span class="arr">→</span>
+      <span class="step">/handoff</span><span class="arr">→</span>
+      <span class="step">lanes report with /lgtm</span><span class="arr">→</span>
+      <span class="step">/office-end</span>
+    </div>
+    <ul class="points">
+      <li><strong>Start:</strong> the plan is built from yesterday's records, the tracker, the PRs and the calendar.</li>
+      <li><strong>Handoff:</strong> the Orchestrator writes a file, and a fresh session reads it and starts the work.</li>
+      <li><strong>Report:</strong> a lane records its state in the day file. A report never approves anything.</li>
+      <li><strong>End:</strong> the day is closed from every lane's record. The day file is append-only and becomes tomorrow's starting point.</li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="s2">
+    <header><span class="eyebrow">One month, week by week</span><h2 id="s2">What changed</h2></header>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Week from</th><th class="num">13-10</th><th class="num">20-10</th><th class="num">27-10</th><th class="num">03-11</th></tr></thead>
+        <tbody>
+          <tr><td>Setup</td><td class="num">early pipeline (pilot)</td><td class="num">pipeline on real items</td><td class="num">board trial</td><td class="num">board lanes</td></tr>
+          <tr><td>Lanes in parallel, peak / avg per day</td><td class="num">–</td><td class="num">–</td><td class="num">3 / 1.6</td><td class="num">6 / 3.0</td></tr>
+          <tr class="hl"><td>Items to Ready for Acceptance</td><td class="num">1</td><td class="num">1</td><td class="num">3</td><td class="num">10</td></tr>
+          <tr><td>Coordination tokens vs lane tokens</td><td class="num">–</td><td class="num">–</td><td class="num">52 %</td><td class="num">29 %</td></tr>
+          <tr><td>My approvals</td><td class="num">3</td><td class="num">7</td><td class="num">10</td><td class="num">22</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="charts">
+      <div class="chart c-items">
+        <h3>Items to Ready for Acceptance</h3>
+        <div class="bars" role="img" aria-label="Items per week: 1, 1, 3, 10">
+          <div class="bar" style="height:10%"><span>1</span></div>
+          <div class="bar" style="height:10%"><span>1</span></div>
+          <div class="bar" style="height:30%"><span>3</span></div>
+          <div class="bar last" style="height:100%"><span>10</span></div>
+        </div>
+        <div class="axis"><span>13-10</span><span>20-10</span><span>27-10</span><span>03-11</span></div>
+      </div>
+      <div class="chart c-gos">
+        <h3>My approvals</h3>
+        <div class="bars" role="img" aria-label="Approvals per week: 3, 7, 10, 22">
+          <div class="bar" style="height:13.6%"><span>3</span></div>
+          <div class="bar" style="height:31.8%"><span>7</span></div>
+          <div class="bar" style="height:45.5%"><span>10</span></div>
+          <div class="bar last" style="height:100%"><span>22</span></div>
+        </div>
+        <div class="axis"><span>13-10</span><span>20-10</span><span>27-10</span><span>03-11</span></div>
+      </div>
+    </div>
+    <p class="note">I built this step by step over a month. Last week was the first full week of real lanes, and I was still fixing things daily.</p>
+  </section>
+
+  <section aria-labelledby="s7">
+    <header><span class="eyebrow">The cost</span><h2 id="s7">What runs on the LLM, what runs as a script</h2></header>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Action</th><th>Runs as</th><th>Tokens</th></tr></thead>
+        <tbody>
+          <tr><td>Draw the board, read session titles and status files</td><td>script (mod code)</td><td>none</td></tr>
+          <tr><td>Measure RAM</td><td>scheduled script</td><td>none</td></tr>
+          <tr><td>Plan the day, write handoffs</td><td>Orchestrator (LLM)</td><td>per turn</td></tr>
+          <tr><td>Start lanes, settle conflicts</td><td>Board Leader (LLM)</td><td>per turn</td></tr>
+          <tr><td>Code, test, review</td><td>lane (LLM)</td><td>the bulk, which one session would spend too</td></tr>
+          <tr><td>Third-party plugin hooks</td><td>hidden</td><td><span class="tag t-check">the trap</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="callout">Coordination came to about 19 % of all tokens over two weeks.</p>
+    <p class="note">Measured against lane tokens alone, it fell from 52 % to 29 % as the number of lanes doubled.</p>
+  </section>
+
+  <section aria-labelledby="s8">
+    <header><span class="eyebrow">Still hard</span><h2 id="s8">Resource conflicts, and me as the bottleneck</h2></header>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Kind</th><th>Example</th></tr></thead>
+        <tbody>
+          <tr><td>Capacity</td><td>32 GB RAM, about 1.3 GB per session tab</td></tr>
+          <tr><td>Exclusive</td><td>one shared test browser with one cloud login, database clones, local ports</td></tr>
+          <tr><td>Budget</td><td>a shared token quota</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>There is one browser, and every lane needs a cloud check. To save logins, we once verified two items in one lane. At the approval step the evidence was mixed up. <strong>A resource conflict pushed us into a bad batching decision.</strong> Now each lane verifies its own item, the browser is queued, and batching needs a stated reason.</p>
+    <p>Each item needs fewer approvals (about 3.3 → 2.2), but total approvals rose every week (3 → 7 → 10 → 22). My job moved from remembering and doing to deciding, and the decisions now queue on one person.</p>
+    <p class="question">How do your teams share test environments and browsers between agents, and how do you keep approvals from piling up on one person?</p>
+  </section>
+
+  <section aria-labelledby="s9">
+    <header><span class="eyebrow">Take it home</span><h2 id="s9">Copy it in 3 steps</h2></header>
+    <ol class="steps">
+      <li><div><b>One coordinating session</b>Each piece of work (one item) gets its own session.</div></li>
+      <li><div><b>State lives in the session title, plus one shared status file</b>The file is append-only, and every entry has a clock time and a session name.</div></li>
+      <li><div><b>Status is status</b>Approvals come only from the human, in words.</div></li>
+    </ol>
+  </section>
+
+  <p class="note">The numbers are observations from one person's work over four weeks, not proof of cause. They count my items only. Approvals were counted from end-of-day files. Tokens were summed from local transcripts.</p>
+
+</main>
+
+<button class="present-btn" id="present" type="button" aria-pressed="false">Present</button>
+<script>
+(function () {
+  var btn = document.getElementById('present');
+  var root = document.documentElement;
+  function set(on) { root.classList.toggle('present', on); btn.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+  try { set(localStorage.getItem('present') === '1'); } catch (e) {}
+  btn.addEventListener('click', function () {
+    var on = !root.classList.contains('present');
+    set(on);
+    try { localStorage.setItem('present', on ? '1' : '0'); } catch (e) {}
+  });
+})();
+</script>
+
+</body>
+</html>
